@@ -1055,6 +1055,26 @@ body.dashboard-mode {
     border-radius: 12px 12px 12px 4px;
 }
 
+/* ===========================
+   MESSAGE DATE SEPARATOR
+   =========================== */
+
+.message-date-separator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 20px 0;
+    gap: 10px;
+}
+
+.message-date-separator span {
+    font-size: 12px;
+    color: var(--text-lighter);
+    background: var(--background-light);
+    padding: 6px 12px;
+    border-radius: 20px;
+}
+
 .typing-indicator {
     display: flex;
     gap: 4px;

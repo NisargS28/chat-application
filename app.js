@@ -4,17 +4,42 @@ let currentUser = null;
 let messages = [];
 let conversations = [];
 let activeConversation = null;
+let allChats = {};
+let registeredUsers = [];
+let typingTimeout = null;
 
-// Mock conversations data
-const mockConversations = [
-    { id: 1, name: 'Sarah', avatar: 'https://i.pravatar.cc/150?img=1', lastMessage: 'That sounds great!', time: '2:30 PM', online: true },
-    { id: 2, name: 'John', avatar: 'https://i.pravatar.cc/150?img=3', lastMessage: 'See you tomorrow', time: 'Yesterday', online: false },
-    { id: 3, name: 'Emma', avatar: 'https://i.pravatar.cc/150?img=5', lastMessage: 'Thanks for the help!', time: 'Mon', online: true },
-    { id: 4, name: 'Design Team', avatar: 'https://i.pravatar.cc/150?img=7', lastMessage: 'New designs are ready', time: 'Fri', online: false },
-];
+// Initialize registered users from localStorage
+function initializeRegisteredUsers() {
+    const stored = localStorage.getItem('registeredUsers');
+    if (stored) {
+        registeredUsers = JSON.parse(stored);
+    } else {
+        // Default registered users
+        registeredUsers = [
+            { id: 1, name: 'Sarah Johnson', email: 'sarah@example.com', avatar: 'https://i.pravatar.cc/150?img=1', password: 'pass123', lastSeen: new Date(), online: true, status: 'Available' },
+            { id: 2, name: 'John Smith', email: 'john@example.com', avatar: 'https://i.pravatar.cc/150?img=3', password: 'pass123', lastSeen: new Date(Date.now() - 3600000), online: false, status: 'Away' },
+            { id: 3, name: 'Emma Wilson', email: 'emma@example.com', avatar: 'https://i.pravatar.cc/150?img=5', password: 'pass123', lastSeen: new Date(), online: true, status: 'Online' },
+            { id: 4, name: 'Design Team', email: 'design@example.com', avatar: 'https://i.pravatar.cc/150?img=7', password: 'pass123', lastSeen: new Date(Date.now() - 86400000), online: false, status: 'Offline' },
+            { id: 5, name: 'Alex Brown', email: 'alex@example.com', avatar: 'https://i.pravatar.cc/150?img=10', password: 'pass123', lastSeen: new Date(), online: true, status: 'Available' },
+        ];
+        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+    }
+}
+
+// Load chat messages from localStorage
+function loadChatMessages(conversationId) {
+    const stored = localStorage.getItem(`chat_${currentUser.id}_${conversationId}`);
+    return stored ? JSON.parse(stored) : [];
+}
+
+// Save chat messages to localStorage
+function saveChatMessages(conversationId, msgs) {
+    localStorage.setItem(`chat_${currentUser.id}_${conversationId}`, JSON.stringify(msgs));
+}
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
+    initializeRegisteredUsers();
     const savedUser = localStorage.getItem('currentUser');
     if (savedUser) {
         currentUser = JSON.parse(savedUser);
@@ -29,21 +54,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function showLoginPage() {
     document.getElementById('loginPage').classList.add('active');
-    document.getElementById('signupPage').classList.remove('active');
-    document.getElementById('dashboard').classList.remove('active');
+    document.getElementById('signupPage')?.classList.remove('active');
+    document.getElementById('dashboard')?.classList.remove('active');
     document.body.classList.remove('dashboard-mode');
 }
 
 function showSignupPage() {
     document.getElementById('loginPage').classList.remove('active');
-    document.getElementById('signupPage').classList.add('active');
-    document.getElementById('dashboard').classList.remove('active');
+    document.getElementById('signupPage')?.classList.add('active');
+    document.getElementById('dashboard')?.classList.remove('active');
     document.body.classList.remove('dashboard-mode');
 }
 
 function showDashboard() {
     document.getElementById('loginPage').classList.remove('active');
-    document.getElementById('signupPage').classList.remove('active');
+    document.getElementById('signupPage')?.classList.remove('active');
     document.getElementById('dashboard').classList.add('active');
     document.body.classList.add('dashboard-mode');
 }
@@ -74,6 +99,7 @@ function toggleAuthMode(mode) {
         if (signupBox) signupBox.style.display = 'none';
         loginToggleBtns?.forEach(btn => btn.classList.toggle('active'));
         signupToggleBtns?.forEach(btn => btn.classList.toggle('active'));
+        document.getElementById('authTitle').textContent = 'Welcome Back';
     } else if (mode === 'signup') {
         if (loginBox) loginBox.style.display = 'none';
         if (signupBox) signupBox.style.display = 'block';
@@ -199,69 +225,34 @@ if (loginForm) {
             document.getElementById('passwordError').textContent = 'Password is required';
             return;
         }
-        if (password.length < 6) {
-            document.getElementById('passwordError').textContent = 'Password must be at least 6 characters';
-            return;
+        
+        // Check if user exists in registered users
+        const user = registeredUsers.find(u => u.email === email && u.password === password);
+        if (user) {
+            // Update user online status
+            user.online = true;
+            user.lastSeen = new Date();
+            localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+            
+            currentUser = {
+                id: user.id,
+                email: user.email,
+                name: user.name,
+                avatar: user.avatar
+            };
+            
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            showDashboard();
+            initializeDashboard();
+            loginForm.reset();
+        } else {
+            document.getElementById('emailError').textContent = 'Invalid email or password';
         }
-        
-        currentUser = {
-            id: Date.now(),
-            email: email,
-            name: email.split('@')[0],
-            avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70)}`
-        };
-        
-        localStorage.setItem('currentUser', JSON.stringify(currentUser));
-        showDashboard();
-        initializeDashboard();
-        loginForm.reset();
     });
 }
 
 // ==================== SIGNUP ====================
 
-const signupForm = document.getElementById('signupForm');
-if (signupForm) {
-    signupForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        
-        const name = document.getElementById('signupName').value.trim();
-        const email = document.getElementById('signupEmail').value.trim();
-        const password = document.getElementById('signupPassword').value;
-        const confirm = document.getElementById('signupConfirm').value;
-        
-        if (!name) {
-            alert('Name is required');
-            return;
-        }
-        if (!email || !validateEmail(email)) {
-            alert('Please enter a valid email');
-            return;
-        }
-        if (password.length < 8) {
-            alert('Password must be at least 8 characters');
-            return;
-        }
-        if (password !== confirm) {
-            alert('Passwords do not match');
-            return;
-        }
-        
-        currentUser = {
-            id: Date.now(),
-            email: email,
-            name: name,
-            avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70)}`
-        };
-        
-        localStorage.setItem('currentUser', JSON.stringify(currentUser));
-        showDashboard();
-        initializeDashboard();
-        signupForm.reset();
-    });
-}
-
-// Inline signup form submission
 const signupFormInline = document.getElementById('signupFormInline');
 if (signupFormInline) {
     signupFormInline.addEventListener('submit', async (e) => {
@@ -289,11 +280,32 @@ if (signupFormInline) {
             return;
         }
         
-        currentUser = {
-            id: Date.now(),
-            email: email,
+        // Check if user already exists
+        if (registeredUsers.some(u => u.email === email)) {
+            alert('Email already registered');
+            return;
+        }
+        
+        // Create new user
+        const newUser = {
+            id: Math.max(...registeredUsers.map(u => u.id)) + 1,
             name: name,
-            avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70)}`
+            email: email,
+            password: password,
+            avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70)}`,
+            lastSeen: new Date(),
+            online: true,
+            status: 'Available'
+        };
+        
+        registeredUsers.push(newUser);
+        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+        
+        currentUser = {
+            id: newUser.id,
+            email: newUser.email,
+            name: newUser.name,
+            avatar: newUser.avatar
         };
         
         localStorage.setItem('currentUser', JSON.stringify(currentUser));
@@ -306,7 +318,16 @@ if (signupFormInline) {
 // ==================== LOGOUT ====================
 
 function logout(event) {
-    event.preventDefault();
+    if (event) event.preventDefault();
+    
+    // Update user as offline
+    const user = registeredUsers.find(u => u.id === currentUser.id);
+    if (user) {
+        user.online = false;
+        user.lastSeen = new Date();
+        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+    }
+    
     localStorage.removeItem('currentUser');
     currentUser = null;
     messages = [];
@@ -314,12 +335,8 @@ function logout(event) {
     activeConversation = null;
     showLoginPage();
     
-    if (document.getElementById('loginForm')) {
-        document.getElementById('loginForm').reset();
-    }
-    if (document.getElementById('signupForm')) {
-        document.getElementById('signupForm').reset();
-    }
+    const form = document.getElementById('loginForm');
+    if (form) form.reset();
 }
 
 // ==================== DASHBOARD INITIALIZATION ====================
@@ -328,16 +345,52 @@ function initializeDashboard() {
     if (!currentUser) return;
     
     // Update user info
-    document.getElementById('userName').textContent = currentUser.name;
-    document.getElementById('userAvatar').src = currentUser.avatar;
+    const userNameEl = document.getElementById('userName');
+    const userAvatarEl = document.getElementById('userAvatar');
+    if (userNameEl) userNameEl.textContent = currentUser.name;
+    if (userAvatarEl) userAvatarEl.src = currentUser.avatar;
     
-    // Initialize conversations
-    conversations = [...mockConversations];
+    // Initialize conversations with all registered users except current user
+    conversations = registeredUsers
+        .filter(u => u.id !== currentUser.id)
+        .map((u, idx) => ({
+            id: u.id,
+            name: u.name,
+            avatar: u.avatar,
+            lastMessage: loadChatMessages(u.id).slice(-1)[0]?.text || 'No messages yet',
+            time: getTimeString(u.lastSeen),
+            online: u.online,
+            userId: u.id,
+            status: u.status
+        }));
+    
     loadConversations();
+    
+    // Load initial chat messages if a conversation is already selected
+    if (activeConversation) {
+        loadChatHistory(activeConversation.id);
+    }
+}
+
+function getTimeString(date) {
+    if (!date) return 'Never';
+    const now = new Date();
+    const diff = now - new Date(date);
+    
+    if (diff < 60000) return 'now';
+    if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+    if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+    if (diff < 604800000) {
+        const days = Math.floor(diff / 86400000);
+        return days === 1 ? 'Yesterday' : days + 'd ago';
+    }
+    return new Date(date).toLocaleDateString();
 }
 
 function loadConversations() {
     const list = document.getElementById('conversationsList');
+    if (!list) return;
+    
     list.innerHTML = '';
     
     conversations.forEach(conv => {
@@ -366,24 +419,84 @@ function selectConversation(conversation) {
     loadConversations();
     
     // Update chat header
-    document.getElementById('chatName').textContent = conversation.name;
-    document.getElementById('chatStatus').textContent = conversation.online ? 'Online' : 'Offline';
+    const chatName = document.getElementById('chatName');
+    const chatStatus = document.getElementById('chatStatus');
+    if (chatName) chatName.textContent = conversation.name;
+    if (chatStatus) {
+        chatStatus.textContent = conversation.online ? '🟢 Online' : '⚪ Offline';
+    }
     
-    // Clear messages and load conversation messages
+    loadChatHistory(conversation.id);
+}
+
+function loadChatHistory(conversationId) {
+    messages = loadChatMessages(conversationId);
+    
     const container = document.getElementById('messagesContainer');
-    container.innerHTML = '';
-    messages = [];
+    if (!container) return;
     
-    // Add welcome message
-    addMessage('other', `Hey! 👋 This is the start of your conversation with ${conversation.name}`);
+    container.innerHTML = '';
+    
+    if (messages.length === 0) {
+        const conv = conversations.find(c => c.id === conversationId);
+        container.innerHTML = `
+            <div class="message-date-separator">
+                <span>Start of Conversation with ${escapeHtml(conv?.name || 'User')}</span>
+            </div>
+        `;
+    } else {
+        messages.forEach(msg => {
+            addMessageToDOM(msg.type, msg.text, msg.timestamp);
+        });
+    }
+    
+    container.scrollTop = container.scrollHeight;
+}
+
+function addMessageToDOM(type, text, timestamp) {
+    const container = document.getElementById('messagesContainer');
+    if (!container) return;
+    
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message ${type}`;
+    
+    const time = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    
+    messageDiv.innerHTML = `
+        <p>${escapeHtml(text)}</p>
+        <span>${time}</span>
+    `;
+    
+    container.appendChild(messageDiv);
 }
 
 function searchConversations(query) {
-    const filtered = mockConversations.filter(c => 
-        c.name.toLowerCase().includes(query.toLowerCase())
-    );
+    if (!query.trim()) {
+        conversations = registeredUsers
+            .filter(u => u.id !== currentUser.id)
+            .map((u, idx) => ({
+                id: u.id,
+                name: u.name,
+                avatar: u.avatar,
+                lastMessage: loadChatMessages(u.id).slice(-1)[0]?.text || 'No messages yet',
+                time: getTimeString(u.lastSeen),
+                online: u.online,
+                userId: u.id
+            }));
+    } else {
+        conversations = registeredUsers
+            .filter(u => u.id !== currentUser.id && u.name.toLowerCase().includes(query.toLowerCase()))
+            .map((u, idx) => ({
+                id: u.id,
+                name: u.name,
+                avatar: u.avatar,
+                lastMessage: loadChatMessages(u.id).slice(-1)[0]?.text || 'No messages yet',
+                time: getTimeString(u.lastSeen),
+                online: u.online,
+                userId: u.id
+            }));
+    }
     
-    conversations = filtered.length > 0 ? filtered : mockConversations;
     loadConversations();
 }
 
@@ -393,13 +506,19 @@ function switchTab(tab, button) {
 }
 
 function newConversation() {
-    alert('New conversation feature coming soon!');
+    alert('Add contact feature coming soon!');
 }
 
 // ==================== MESSAGING ====================
 
 function sendMessage(event) {
     event?.preventDefault();
+    
+    if (!activeConversation) {
+        alert('Please select a conversation first');
+        return;
+    }
+    
     const input = document.getElementById('messageInput');
     const container = document.getElementById('messagesContainer');
     
@@ -408,8 +527,30 @@ function sendMessage(event) {
     const text = input.value.trim();
     if (!text) return;
     
-    addMessage('own', text);
+    // Add message to chat
+    const timestamp = new Date();
+    const messageObj = { type: 'own', text, timestamp };
+    
+    messages.push(messageObj);
+    saveChatMessages(activeConversation.id, messages);
+    
+    addMessageToDOM('own', text, timestamp);
     input.value = '';
+    input.focus();
+    
+    // Update conversation list
+    const conv = conversations.find(c => c.id === activeConversation.id);
+    if (conv) {
+        conv.lastMessage = text;
+        conv.time = 'now';
+    }
+    loadConversations();
+    
+    // Scroll to bottom
+    container.scrollTop = container.scrollHeight;
+    
+    // Show typing indicator
+    showTypingIndicator();
     
     // Simulate response
     setTimeout(() => {
@@ -423,38 +564,48 @@ function sendMessage(event) {
             'Thanks for sharing!',
             'Sounds good to me ✨',
             'Absolutely! 🎉',
-            'Perfect timing!'
+            'Perfect timing!',
+            'I couldn\'t agree more',
+            'That\'s awesome!',
+            'Cool, let me know more',
+            'Sounds interesting!',
+            'Got it, thanks!'
         ];
         
         const response = responses[Math.floor(Math.random() * responses.length)];
-        addMessage('other', response);
-    }, 500 + Math.random() * 1500);
+        const respTimestamp = new Date();
+        
+        const messageObj = { type: 'other', text: response, timestamp: respTimestamp };
+        messages.push(messageObj);
+        saveChatMessages(activeConversation.id, messages);
+        
+        hideTypingIndicator();
+        addMessageToDOM('other', response, respTimestamp);
+        
+        // Update conversation list
+        if (conv) {
+            conv.lastMessage = response;
+            conv.time = 'now';
+        }
+        loadConversations();
+        
+        container.scrollTop = container.scrollHeight;
+    }, 800 + Math.random() * 1500);
 }
 
-function addMessage(type, text) {
-    const container = document.getElementById('messagesContainer');
-    if (!container) return;
-    
-    // Remove empty state if exists
-    const emptyState = container.querySelector('.empty-state');
-    if (emptyState) emptyState.remove();
-    
-    const messageDiv = document.createElement('div');
-    messageDiv.className = `message ${type}`;
-    
-    const now = new Date();
-    const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    
-    messageDiv.innerHTML = `
-        <p>${escapeHtml(text)}</p>
-        <span>${time}</span>
-    `;
-    
-    container.appendChild(messageDiv);
-    messages.push({ type, text, timestamp: now });
-    
-    // Scroll to bottom
-    container.scrollTop = container.scrollHeight;
+function showTypingIndicator() {
+    const indicator = document.getElementById('typingIndicator');
+    if (indicator) {
+        indicator.style.display = 'flex';
+        document.getElementById('messagesContainer').scrollTop = document.getElementById('messagesContainer').scrollHeight;
+    }
+}
+
+function hideTypingIndicator() {
+    const indicator = document.getElementById('typingIndicator');
+    if (indicator) {
+        indicator.style.display = 'none';
+    }
 }
 
 // ==================== UTILITIES ====================
