@@ -166,6 +166,65 @@ body.dashboard-mode {
     font-size: 14px;
 }
 
+/* ===========================
+   AUTH TOGGLE
+   =========================== */
+
+.auth-toggle {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 25px;
+    background: var(--background-light);
+    padding: 4px;
+    border-radius: 10px;
+}
+
+.toggle-btn {
+    flex: 1;
+    padding: 10px 16px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: var(--text-light);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: var(--transition);
+}
+
+.toggle-btn:hover {
+    background: rgba(99, 102, 241, 0.1);
+    color: var(--primary-color);
+}
+
+.toggle-btn.active {
+    background: white;
+    color: var(--primary-color);
+    box-shadow: var(--shadow-sm);
+}
+
+.toggle-btn i {
+    font-size: 14px;
+}
+
+/* ===========================
+   SIGNUP BOX INLINE
+   =========================== */
+
+.signup-box {
+    background: white;
+    border-radius: 20px;
+    padding: 40px;
+    width: 100%;
+    max-width: 400px;
+    box-shadow: var(--shadow-lg);
+    animation: slideInUp 0.5s ease-out;
+}
+
 .form-group {
     margin-bottom: 20px;
 }

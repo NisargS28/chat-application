@@ -63,6 +63,25 @@ function toggleSignup(event) {
     clearErrors();
 }
 
+function toggleAuthMode(mode) {
+    const loginBox = document.querySelector('.login-box');
+    const signupBox = document.getElementById('signupBoxInline');
+    const loginToggleBtns = document.querySelectorAll('.login-section .toggle-btn');
+    const signupToggleBtns = document.querySelectorAll('#signupBoxInline .toggle-btn');
+    
+    if (mode === 'login') {
+        if (loginBox) loginBox.style.display = 'block';
+        if (signupBox) signupBox.style.display = 'none';
+        loginToggleBtns?.forEach(btn => btn.classList.toggle('active'));
+        signupToggleBtns?.forEach(btn => btn.classList.toggle('active'));
+    } else if (mode === 'signup') {
+        if (loginBox) loginBox.style.display = 'none';
+        if (signupBox) signupBox.style.display = 'block';
+        loginToggleBtns?.forEach(btn => btn.classList.toggle('active'));
+        signupToggleBtns?.forEach(btn => btn.classList.toggle('active'));
+    }
+}
+
 function togglePassword() {
     const passwordInput = document.getElementById('password');
     const toggleBtn = event.target.closest('.toggle-password');
@@ -91,6 +110,32 @@ function toggleSignupPassword() {
 
 function toggleSignupConfirm() {
     const confirmInput = document.getElementById('signupConfirm');
+    const toggleBtn = event.target.closest('.toggle-password');
+    
+    if (confirmInput.type === 'password') {
+        confirmInput.type = 'text';
+        toggleBtn.innerHTML = '<i class="fas fa-eye-slash"></i>';
+    } else {
+        confirmInput.type = 'password';
+        toggleBtn.innerHTML = '<i class="fas fa-eye"></i>';
+    }
+}
+
+function toggleInlineSignupPassword() {
+    const passwordInput = document.getElementById('signupPasswordInline');
+    const toggleBtn = event.target.closest('.toggle-password');
+    
+    if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        toggleBtn.innerHTML = '<i class="fas fa-eye-slash"></i>';
+    } else {
+        passwordInput.type = 'password';
+        toggleBtn.innerHTML = '<i class="fas fa-eye"></i>';
+    }
+}
+
+function toggleInlineSignupConfirm() {
+    const confirmInput = document.getElementById('signupConfirmInline');
     const toggleBtn = event.target.closest('.toggle-password');
     
     if (confirmInput.type === 'password') {
@@ -213,6 +258,48 @@ if (signupForm) {
         showDashboard();
         initializeDashboard();
         signupForm.reset();
+    });
+}
+
+// Inline signup form submission
+const signupFormInline = document.getElementById('signupFormInline');
+if (signupFormInline) {
+    signupFormInline.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const name = document.getElementById('signupNameInline').value.trim();
+        const email = document.getElementById('signupEmailInline').value.trim();
+        const password = document.getElementById('signupPasswordInline').value;
+        const confirm = document.getElementById('signupConfirmInline').value;
+        
+        if (!name) {
+            alert('Name is required');
+            return;
+        }
+        if (!email || !validateEmail(email)) {
+            alert('Please enter a valid email');
+            return;
+        }
+        if (password.length < 8) {
+            alert('Password must be at least 8 characters');
+            return;
+        }
+        if (password !== confirm) {
+            alert('Passwords do not match');
+            return;
+        }
+        
+        currentUser = {
+            id: Date.now(),
+            email: email,
+            name: name,
+            avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70)}`
+        };
+        
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
+        showDashboard();
+        initializeDashboard();
+        signupFormInline.reset();
     });
 }
 
